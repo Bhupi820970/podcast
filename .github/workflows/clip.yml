@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       url:
-        description: "Episode URL (direct media / RSS mp3 / YT link) or leave empty if file was added to inbox/"
+        description: "Episode URL (direct media / RSS mp3 / YT link). Empty = take first file from inbox/"
         required: false
         default: ""
       top:
@@ -35,19 +35,25 @@ jobs:
           key: whisper-${{ runner.os }}-v1
 
       - name: cookies
-        if: ${{ secrets.COOKIES_TXT != '' }}
-        run: echo "${{ secrets.COOKIES_TXT }}" > cookies.txt
+        run: 'echo "${{ secrets.COOKIES_TXT }}" > cookies.txt'
 
-      - name: inbox or url
+      - name: clip
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          if [ -n "${{ inputs.url }}" ]; then
-            SRC="${{ inputs.url }}"
+          URL="${{ github.event.inputs.url }}"
+          TOP="${{ github.event.inputs.top }}"
+          if [ -n "$URL" ]; then
+            SRC="$URL"
           else
-            SRC=$(ls inbox/ | head -1)
+            SRC=$(ls inbox/ | grep -v gitkeep | head -1 || true)
             if [ -z "$SRC" ]; then echo "F:no input"; exit 1; fi
             SRC="inbox/$SRC"
           fi
-          python podcast_clipper.py "$SRC" --top ${{ inputs.top }} --outdir out
+          if [ -s cookies.txt ]; then
+            export COOKIES_TXT="$PWD/cookies.txt"
+          fi
+          python podcast_clipper.py "$SRC" --top "$TOP" --outdir out
 
       - name: upload clips
         uses: actions/upload-artifact@v4
