@@ -1,0 +1,57 @@
+name: clip
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Episode URL (direct media / RSS mp3 / YT link) or leave empty if file was added to inbox/"
+        required: false
+        default: ""
+      top:
+        description: "How many clips"
+        required: false
+        default: "3"
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -r requirements.txt
+
+      - name: whisper cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-${{ runner.os }}-v1
+
+      - name: cookies
+        if: ${{ secrets.COOKIES_TXT != '' }}
+        run: echo "${{ secrets.COOKIES_TXT }}" > cookies.txt
+
+      - name: inbox or url
+        run: |
+          if [ -n "${{ inputs.url }}" ]; then
+            SRC="${{ inputs.url }}"
+          else
+            SRC=$(ls inbox/ | head -1)
+            if [ -z "$SRC" ]; then echo "F:no input"; exit 1; fi
+            SRC="inbox/$SRC"
+          fi
+          python podcast_clipper.py "$SRC" --top ${{ inputs.top }} --outdir out
+
+      - name: upload clips
+        uses: actions/upload-artifact@v4
+        with:
+          name: clips
+          path: out/*.mp4
+          retention-days: 7
