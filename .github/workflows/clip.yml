@@ -35,14 +35,20 @@ jobs:
           key: whisper-${{ runner.os }}-v1
 
       - name: cookies
-        run: 'echo "${{ secrets.COOKIES_TXT }}" > cookies.txt'
+        env:
+          PODCAST_COOKIES: ${{ secrets.COOKIES_TXT }}
+        run: |
+          umask 077
+          printf '%s\n' "$PODCAST_COOKIES" > cookies.txt
 
       - name: clip
         env:
+          WF_INPUT_URL: ${{ github.event.inputs.url }}
+          WF_INPUT_TOP: ${{ github.event.inputs.top }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          URL="${{ github.event.inputs.url }}"
-          TOP="${{ github.event.inputs.top }}"
+          URL="${WF_INPUT_URL}"
+          TOP="${WF_INPUT_TOP}"
           if [ -n "$URL" ]; then
             SRC="$URL"
           else
